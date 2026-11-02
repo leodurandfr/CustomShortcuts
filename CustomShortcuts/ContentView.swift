@@ -16,8 +16,11 @@ struct ContentView: View {
                 shortcutManager: shortcutManager,
                 appsViewModel: appsViewModel
             )
+            // Largeur minimale portée par la colonne, pas par la fenêtre : un minWidth global fausse la cible
+            // de l'animation de la barre latérale, qui finit par un saut
+            .navigationSplitViewColumnWidth(min: 530, ideal: 670)
         }
-        .frame(minWidth: 760, minHeight: 460)
+        .frame(minHeight: 460)
         .onAppear {
             // Permet à l'AppDelegate de rouvrir cette fenêtre quand l'app est relancée
             (NSApp.delegate as? AppDelegate)?.openMainWindow = openWindow
@@ -181,6 +184,8 @@ struct AccessibilityWarning: View {
             Label {
                 Text("Accessibility access required")
                 Text("Custom Shortcuts needs Accessibility access to detect and replace your shortcuts.")
+                    // Largeur stable : un texte qui se recompose à chaque image interrompt l'animation de la barre latérale
+                    .frame(maxWidth: 340, alignment: .leading)
             } icon: {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
