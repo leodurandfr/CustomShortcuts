@@ -172,11 +172,44 @@ class ShortcutManager: ObservableObject {
     }
     
     // Ajouter un nouveau mapping
-    func addMapping(for context: String) {
+    @discardableResult
+    func addMapping(for context: String) -> UUID {
         let newMapping = ShortcutMapping(context: context)
         mappings.append(newMapping)
         saveMappings()
         objectWillChange.send()
+        return newMapping.id
+    }
+    
+    // Remplacer un mapping modifié depuis l'interface (nom, raccourcis) et le sauvegarder aussitôt
+    func updateMapping(_ mapping: ShortcutMapping) {
+        guard let index = mappings.firstIndex(where: { $0.id == mapping.id }) else { return }
+        mappings[index] = mapping
+        saveMappings()
+    }
+    
+    // Remettre un mapping supprimé à sa place (annulation), en le réactivant s'il l'était
+    func insertMapping(_ mapping: ShortcutMapping, at index: Int) {
+        guard !mappings.contains(where: { $0.id == mapping.id }) else { return }
+        var restored = mapping
+        restored.isEnabled = false
+        mappings.insert(restored, at: min(max(index, 0), mappings.count))
+        saveMappings()
+        
+        // Sans accès Accessibilité, enableShortcutMapping relancerait la demande d'autorisation : on laisse désactivé
+        if mapping.isEnabled, AXIsProcessTrusted(), let source = mapping.sourceHotkey, let target = mapping.targetHotkey {
+            try? enableShortcutMapping(id: mapping.id, from: source, to: target)
+        }
+    }
+    
+    // Insérer une copie désactivée juste après l'original
+    @discardableResult
+    func duplicateMapping(id: UUID) -> UUID? {
+        guard let index = mappings.firstIndex(where: { $0.id == id }) else { return nil }
+        let copy = mappings[index].clone()
+        mappings.insert(copy, at: index + 1)
+        saveMappings()
+        return copy.id
     }
     
     // Mettre à jour un mapping existant (nouvelle méthode)
@@ -276,6 +309,14 @@ class ShortcutManager: ObservableObject {
         }
     }
     
+    // Ouvre Réglages Système > Confidentialité > Accessibilité et surveille l'autorisation
+    public func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+        startPermissionMonitoring()
+    }
+    
     public func forceNewPermissionRequest() {
         print("Forçage d'une nouvelle demande de permissions")
         isAccessibilityEnabled = false
@@ -338,11 +379,12 @@ class ShortcutManager: ObservableObject {
         if let mapping = activeShortcuts[id] {
             CGEvent.tapEnable(tap: mapping.eventTap, enable: false)
             activeShortcuts.removeValue(forKey: id)
-            
-            if let index = mappings.firstIndex(where: { $0.id == id }) {
-                mappings[index].isEnabled = false
-                saveMappings()
-            }
+        }
+        
+        // Un mapping peut être marqué actif sans event tap (ex. réactivation échouée) : on le désactive quand même
+        if let index = mappings.firstIndex(where: { $0.id == id }), mappings[index].isEnabled {
+            mappings[index].isEnabled = false
+            saveMappings()
         }
     }
     

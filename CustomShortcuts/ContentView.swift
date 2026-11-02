@@ -1,198 +1,233 @@
 import SwiftUI
-import HotKey
-import Carbon
-import ServiceManagement
-
+import AppKit
 
 struct ContentView: View {
-    @StateObject private var shortcutManager = ShortcutManager.shared
-    @StateObject private var appsViewModel = ApplicationsViewModel()
-    @State private var selectedContext: String = "system"
-    
+    @ObservedObject var shortcutManager: ShortcutManager
+    @ObservedObject var appsViewModel: ApplicationsViewModel
+    @Environment(\.openWindow) private var openWindow
+
     var body: some View {
         NavigationSplitView {
-            SidebarView(appsViewModel: appsViewModel)
-                .frame(minWidth: 200, maxWidth: .infinity)
-                .toolbar(removing: .sidebarToggle)
+            SidebarView(appsViewModel: appsViewModel, shortcutManager: shortcutManager)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
         } detail: {
             ShortcutListView(
                 context: appsViewModel.selectedContext,
                 shortcutManager: shortcutManager,
                 appsViewModel: appsViewModel
             )
-            .frame(minWidth: 612)
-            .background(CustomColors.backgroundWindow)
         }
-        .navigationSplitViewStyle(.balanced)
+        .frame(minWidth: 760, minHeight: 460)
+        .onAppear {
+            // Permet à l'AppDelegate de rouvrir cette fenêtre quand l'app est relancée
+            (NSApp.delegate as? AppDelegate)?.openMainWindow = openWindow
+        }
+        .endsTextEditingOnClickOutside()
     }
 }
-
 
 struct ShortcutListView: View {
     let context: String
     @ObservedObject var shortcutManager: ShortcutManager
-    let appsViewModel: ApplicationsViewModel
-    @State private var isHovered = false
-    
+    @ObservedObject var appsViewModel: ApplicationsViewModel
+    @FocusState private var focusedNameField: UUID?
+    @Environment(\.undoManager) private var undoManager
+
+    private var mappings: [ShortcutMapping] {
+        shortcutManager.shortcutsForContext(context)
+    }
+
     var body: some View {
-        ZStack(alignment: .bottom) {
-            VStack {
-                if shortcutManager.shortcutsForContext(context).isEmpty {
-                    EmptyStateView(context: context)
+        ScrollViewReader { proxy in
+            Group {
+                if mappings.isEmpty {
+                    emptyState
                 } else {
-                    VStack(spacing: 0) {
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 0) {
-                                headerView
-                                ForEach(Array(shortcutManager.shortcutsForContext(context).enumerated()), id: \.element.id) { index, mapping in
-                                    makeRow(for: mapping, index: index)
-                                }
+                    Form {
+                        if !shortcutManager.isAccessibilityEnabled {
+                            Section {
+                                AccessibilityWarning(shortcutManager: shortcutManager)
                             }
-                            .padding(.bottom, 80)
+                        }
+                        
+                        Section {
+                            ForEach(mappings) { mapping in
+                                HotkeyMappingRow(
+                                    mapping: binding(for: mapping),
+                                    shortcutManager: shortcutManager,
+                                    focusedNameField: $focusedNameField,
+                                    onDuplicate: { appsViewModel.duplicateShortcut(id: mapping.id) },
+                                    onDelete: { delete(mapping) }
+                                )
+                                .id(mapping.id)
+                            }
+                        } header: {
+                            ShortcutColumnsHeader()
                         }
                     }
+                    .formStyle(.grouped)
                 }
             }
-            
-            // Zone du bas avec gradient et bouton
-                        ZStack(alignment: .bottom) {
-                            // Gradient en arrière-plan
-                            LinearGradient(gradient: Gradient(colors: [.clear, CustomColors.backgroundWindow]),
-                                          startPoint: UnitPoint(x: 0.5, y: 0),
-                                          endPoint: .bottom)
-                                .frame(height: 80)
-                            
-                            // Bouton superposé au gradient
-                            Button(action: {
-                                shortcutManager.addMapping(for: context)
-                            }) {
-                                HStack {
-                                    Image(systemName: "plus.circle.fill")
-                                    Text(NSLocalizedString("Add shortcut", comment: ""))
-                                        .font(.system(size: 13))
-                                }
-                                .padding(.horizontal, 96)
-                                .padding(.vertical, 8)
-                                .background(isHovered ? CustomColors.secondaryButtonHover : CustomColors.secondaryButton)
-                                .cornerRadius(6)
-                                .animation(.easeInOut(duration: 0.16), value: isHovered)
-                            }
-                            .buttonStyle(.plain)
-                            .onHover { hover in
-                                isHovered = hover
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 16)
-                        }
-                        .background(.clear)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal, 12)
-                    .navigationTitle(getNavigationTitle())
-                    .toolbar {
-                        ToolbarItem(placement: .navigation) { navigationIcon }
-                    }
+            .onChange(of: focusedNameField) { _, field in
+                // Les frappes dans le nom ne doivent pas être capturées par un enregistrement en cours
+                if field != nil {
+                    RecordingManager.shared.stop()
                 }
-    
-    private var headerView: some View {
-        HStack(spacing: 12) {
-            Text(NSLocalizedString("Name", comment: ""))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 8)
-            
-            Text(NSLocalizedString("Old shortcut", comment: ""))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 8)
-            
-            Text("")
-                .frame(width: 0)
-            
-            Text(NSLocalizedString("New shortcut", comment: ""))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 8)
-                
-            
-            // Garde un espace fixe pour les boutons/actions
-            Spacer()
-                .frame(width: 80)
+            }
+            .onChange(of: appsViewModel.mappingToFocus) { _, id in
+                guard let id else { return }
+                // Laisse la ligne apparaître dans le formulaire avant d'y défiler
+                DispatchQueue.main.async {
+                    withAnimation { proxy.scrollTo(id, anchor: .center) }
+                    focusedNameField = id
+                    appsViewModel.mappingToFocus = nil
+                }
+            }
         }
-        .foregroundColor(.secondary)
-        .font(.system(size: 12))
-        .padding(12)
+        .navigationTitle(title)
+        .navigationSubtitle(subtitle)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    appsViewModel.addShortcut()
+                } label: {
+                    // SwiftUI laisse le texte collé au bord droit de l'élément : on rééquilibre
+                    Label("Add Shortcut", systemImage: "plus")
+                        .labelStyle(.titleAndIcon)
+                        .padding(.trailing, 6)
+                }
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label("No shortcuts", systemImage: "keyboard")
+        } description: {
+            if context == "system" {
+                Text("Add shortcuts that apply to the entire system")
+            } else {
+                Text("Add shortcuts specific to this application")
+            }
+            if !shortcutManager.isAccessibilityEnabled {
+                Text("Custom Shortcuts needs Accessibility access to detect and replace your shortcuts.")
+            }
+        } actions: {
+            Button("Add Shortcut") {
+                appsViewModel.addShortcut()
+            }
+            .buttonStyle(.borderedProminent)
+            
+            if !shortcutManager.isAccessibilityEnabled {
+                Button("Open System Settings…") {
+                    shortcutManager.openAccessibilitySettings()
+                }
+            }
+        }
     }
     
-    
-    private func makeRow(for mapping: ShortcutMapping, index: Int) -> some View {
-        HotkeyMappingRow(
-            mapping: Binding(
-                get: { mapping },
-                set: { newValue in
-                    if let index = shortcutManager.mappings.firstIndex(where: { $0.id == mapping.id }) {
-                        shortcutManager.mappings[index] = newValue
-                    }
-                }
-            ),
-            shortcutManager: shortcutManager,
-            onDelete: {
-                shortcutManager.deleteMapping(id: mapping.id)
-            },
-            isAlternate: index % 2 == 1
+    // Suppression annulable avec ⌘Z (Édition > Annuler)
+    private func delete(_ mapping: ShortcutMapping) {
+        guard let index = shortcutManager.mappings.firstIndex(where: { $0.id == mapping.id }) else { return }
+        let deletedMapping = shortcutManager.mappings[index]
+        shortcutManager.deleteMapping(id: mapping.id)
+        
+        undoManager?.registerUndo(withTarget: shortcutManager) { [appsViewModel] shortcutManager in
+            MainActor.assumeIsolated {
+                // L'application a pu être retirée entre-temps : le raccourci restauré serait invisible mais actif
+                let contextExists = deletedMapping.context == "system"
+                    || appsViewModel.applications.contains { $0.bundleIdentifier == deletedMapping.context }
+                guard contextExists else { return }
+                shortcutManager.insertMapping(deletedMapping, at: index)
+            }
+        }
+        undoManager?.setActionName(NSLocalizedString("Delete Shortcut", comment: "Undo action name"))
+    }
+
+    private func binding(for mapping: ShortcutMapping) -> Binding<ShortcutMapping> {
+        Binding(
+            get: { shortcutManager.mappings.first(where: { $0.id == mapping.id }) ?? mapping },
+            set: { shortcutManager.updateMapping($0) }
         )
     }
 
-    
-    private var navigationIcon: some View {
-        HStack {
-            if context == "system" {
-                Image(systemName: "square.grid.2x2")
-            } else if let app = appsViewModel.applications.first(where: { $0.bundleIdentifier == context }) {
-                if let icon = appsViewModel.getIcon(for: app) {
-                    Image(nsImage: icon)
-                        .resizable()
-                        .frame(width: 16, height: 16)
-                }
-            }
-        }
-    }
-    
-    private func getNavigationTitle() -> String {
+    private var title: String {
         if context == "system" {
-            return NSLocalizedString("All system", comment: "")
+            return NSLocalizedString("Entire System", comment: "")
         } else if let app = appsViewModel.applications.first(where: { $0.bundleIdentifier == context }) {
-            return app.name
+            return appsViewModel.displayName(for: app)
         } else {
             return NSLocalizedString("Application", comment: "")
         }
     }
+
+    private var subtitle: Text {
+        guard !mappings.isEmpty else { return Text(verbatim: "") }
+        let enabledCount = mappings.filter(\.isEnabled).count
+        return Text("Enabled: \(enabledCount) of \(mappings.count)")
+    }
 }
 
-struct EmptyStateView: View {
-    let context: String
+// Avertissement en tête de liste tant que l'accès Accessibilité n'est pas accordé : sans lui aucun raccourci ne fonctionne
+struct AccessibilityWarning: View {
+    @ObservedObject var shortcutManager: ShortcutManager
     
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "keyboard")
-                .font(.system(size: 48))
-                .foregroundColor(.gray)
-            
-            Text(NSLocalizedString("No shortcuts", comment: ""))
-                .font(.title2)
-            
-            Text(context == "system" ?
-                 NSLocalizedString("Add shortcuts that apply to the entire system", comment: "") :
-                 NSLocalizedString("Add shortcuts specific to this application", comment: ""))
-            .foregroundColor(.gray)
+        LabeledContent {
+            Button("Open System Settings…") {
+                shortcutManager.openAccessibilitySettings()
+            }
+        } label: {
+            Label {
+                Text("Accessibility access required")
+                Text("Custom Shortcuts needs Accessibility access to detect and replace your shortcuts.")
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-struct ContentView_Previews: PreviewProvider {
-    static var previews: some View {
-        ContentView()
+// Sur macOS, cliquer sur une zone non focalisable ne retire pas le focus d'un champ texte :
+// un clic hors d'un champ termine donc l'édition en cours, comme dans le Finder
+private struct EndTextEditingOnClickOutside: ViewModifier {
+    @State private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { event in
+                    guard let window = event.window,
+                          // Pas le popover de saisie : il doit garder le focus sur son champ « Touche »
+                          window.styleMask.contains(.titled),
+                          window.firstResponder is NSText,
+                          let clickedView = window.contentView?.superview?.hitTest(event.locationInWindow),
+                          !(clickedView is NSText || clickedView is NSTextField) else {
+                        return event
+                    }
+                    // Après le traitement du clic, pour ne pas gêner le contrôle cliqué
+                    DispatchQueue.main.async {
+                        window.makeFirstResponder(nil)
+                    }
+                    return event
+                }
+            }
+            .onDisappear {
+                if let monitor {
+                    NSEvent.removeMonitor(monitor)
+                }
+                monitor = nil
+            }
     }
 }
 
-//#Preview {
-//    ContentView()
-//}
+extension View {
+    func endsTextEditingOnClickOutside() -> some View {
+        modifier(EndTextEditingOnClickOutside())
+    }
+}
+
+#Preview {
+    ContentView(shortcutManager: .shared, appsViewModel: ApplicationsViewModel())
+}

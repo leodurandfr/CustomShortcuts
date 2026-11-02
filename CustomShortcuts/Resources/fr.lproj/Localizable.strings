@@ -1,25 +1,85 @@
+/* Menus */
 "About Custom Shortcuts" = "À propos de Custom Shortcuts";
-"Quit CustomShortcuts" = "Quitter CustomShortcuts";
+"Application made by %@" = "Application conçue par %@";
+"New Shortcut" = "Nouveau raccourci";
+"Add Application…" = "Ajouter une application…";
+"Import Shortcuts…" = "Importer des raccourcis…";
+"Export Shortcuts…" = "Exporter mes raccourcis…";
 
-"Shortcut" = "Raccourci";
+/* Barre des menus */
+"Open Custom Shortcuts" = "Ouvrir Custom Shortcuts";
+"Settings…" = "Réglages…";
+"Quit Custom Shortcuts" = "Quitter Custom Shortcuts";
+
+/* Barre latérale */
+"Entire System" = "Tout le système";
+"Applications" = "Applications";
+"Application" = "Application";
+"Show in Finder" = "Afficher dans le Finder";
+"Remove Application" = "Retirer l'application";
+"Remove" = "Retirer";
+"Remove “%@”?" = "Retirer « %@ » ?";
+"Shortcuts deleted with it: %lld" = "Raccourcis supprimés avec elle : %lld";
+
+/* Liste des raccourcis */
+"Add Shortcut" = "Ajouter un raccourci";
+"No shortcuts" = "Aucun raccourci";
+"Add shortcuts that apply to the entire system" = "Ajoutez des raccourcis qui s'appliquent à tout le système";
+"Add shortcuts specific to this application" = "Ajoutez des raccourcis propres à cette application";
+"Enabled: %lld of %lld" = "Activés : %lld sur %lld";
 "Name" = "Nom";
+"Untitled shortcut" = "Raccourci sans nom";
+"Enabled" = "Activé";
+"Enable or disable this shortcut" = "Activer ou désactiver ce raccourci";
+"Record both shortcuts to enable it" = "Enregistrez les deux raccourcis pour pouvoir l'activer";
 "Old shortcut" = "Ancien raccourci";
 "New shortcut" = "Nouveau raccourci";
-"Cancel" = "Annuler";
-"Save" = "Sauvegarder";
+"Original shortcut, sent to the application" = "Raccourci d'origine, transmis à l'application";
+"Shortcut you will press instead" = "Raccourci que vous utiliserez à la place";
+"More" = "Plus";
+"Duplicate" = "Dupliquer";
+"Delete" = "Supprimer";
+"Delete Shortcut" = "Supprimer le raccourci";
+"%@ (copy)" = "%@ (copie)";
 
-"No shortcuts" = "Aucun raccourcis";
-"Edit shortcut" = "Modifier le raccourci";
+/* Enregistrement d'un raccourci */
+"Press keys…" = "Tapez…";
+"Press keys or click…" = "Tapez ou cliquez…";
+"Enter Shortcut Manually on Keyboard" = "Saisir le raccourci au clavier";
+"Enter Shortcut Manually on Keyboard…" = "Saisir le raccourci au clavier…";
+"Enter Old Shortcut Manually on Keyboard…" = "Saisir l'ancien raccourci au clavier…";
+"Enter New Shortcut Manually on Keyboard…" = "Saisir le nouveau raccourci au clavier…";
+"Clear" = "Effacer";
+"None" = "Aucun";
+"Space" = "Espace";
+"Recording. Press Escape to cancel." = "Enregistrement en cours. Appuyez sur Échap pour annuler.";
+"Press to record a new shortcut" = "Appuyez pour enregistrer un nouveau raccourci";
+"Type a key available on your keyboard layout." = "Tapez une touche disponible sur votre disposition de clavier.";
+"Enter Shortcut Manually" = "Saisir le raccourci au clavier";
+"For shortcuts that macOS intercepts before they can be recorded." = "Pour les raccourcis que macOS intercepte avant qu'on puisse les enregistrer.";
+"Key" = "Touche";
+"Not Set" = "Non défini";
+"Control" = "Contrôle";
+"Option" = "Option";
+"Shift" = "Maj";
+"Command" = "Commande";
+"Cancel" = "Annuler";
+"Save" = "Enregistrer";
 "Mouse button %d" = "Bouton souris %d";
 
-"Add shortcuts that apply to the entire system" = "Ajouter un raccourci s'appliquant sur tout le système";
-"Add shortcuts specific to this application" = "Ajouter un raccourci s'appliquant spécifiquement sur cette application";
-"Add an application" = "Ajouter une application";
-"Add shortcut" = "Ajouter un raccourci";
-"Export shortcuts" = "Exporter mes raccourcis";
-"Import shortcuts" = "Importer des raccourcis";
-"All system" = "Tout le système";
-"Launch at startup" = "Lancer au démarrage";
-"Show/hide sidebar" = "Afficher/masquer la barre latérale";
+/* Accessibilité */
+"Accessibility access required" = "Accès Accessibilité requis";
+"Custom Shortcuts needs Accessibility access to detect and replace your shortcuts." = "Custom Shortcuts a besoin de l'accès Accessibilité pour détecter et remplacer vos raccourcis.";
+"Open System Settings…" = "Ouvrir Réglages Système…";
 
-
+/* Réglages */
+"Open at Login" = "Ouvrir avec la session";
+"Allow Custom Shortcuts in Login Items to open it at login." = "Autorisez Custom Shortcuts dans Réglages Système > Général > Ouverture pour qu'il s'ouvre avec la session.";
+"Open Login Items Settings…" = "Ouvrir les réglages d'ouverture…";
+"Permissions" = "Autorisations";
+"Accessibility" = "Accessibilité";
+"Allowed" = "Autorisé";
+"Configuration" = "Configuration";
+"Shortcuts file" = "Fichier de raccourcis";
+"Import…" = "Importer…";
+"Export…" = "Exporter…";

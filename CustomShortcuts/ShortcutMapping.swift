@@ -31,7 +31,7 @@ struct ShortcutMapping: Identifiable, Codable, Equatable {
     func clone() -> ShortcutMapping {
         return ShortcutMapping(
             id: UUID(), // Nouveau UUID pour éviter les conflits
-            name: self.name != nil ? "\(self.name!) (copie)" : nil,
+            name: self.name.map { String(format: NSLocalizedString("%@ (copy)", comment: "Name of a duplicated shortcut"), $0) },
             sourceHotkey: self.sourceHotkey,
             targetHotkey: self.targetHotkey,
             isEnabled: false, // La copie est désactivée par défaut

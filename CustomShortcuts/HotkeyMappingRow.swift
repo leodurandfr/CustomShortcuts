@@ -1,92 +1,177 @@
 // HotkeyMappingRow.swift
 import SwiftUI
 
+// Une ligne par raccourci : nom, ancien → nouveau raccourci, interrupteur et menu d'actions.
+// Les colonnes s'alignent sur ShortcutColumnsHeader.
 struct HotkeyMappingRow: View {
     @Binding var mapping: ShortcutMapping
-    @State private var isRecordingSource = false
-    @State private var isRecordingTarget = false
     let shortcutManager: ShortcutManager
+    var focusedNameField: FocusState<UUID?>.Binding
+    let onDuplicate: () -> Void
     let onDelete: () -> Void
-    let isAlternate: Bool
-    
-    var body: some View {
-        HStack(spacing: 12) {
-            NameField(
-                text: Binding(
-                    get: { mapping.name ?? "" },
-                    set: { mapping.name = $0 }
-                ),
-                placeholder: "Nom",
-                isDisabled: mapping.isEnabled,
-                isAlternate: isAlternate 
-            )
-            .frame(minWidth: 140, idealWidth: 140)
 
-            // Premier champ - raccourci à remplacer (source)
+    @State private var isEditingTarget = false
+    @State private var isEditingSource = false
+    @State private var isNameHovered = false
+
+    private var isEditingName: Bool {
+        focusedNameField.wrappedValue == mapping.id
+    }
+
+    private var isComplete: Bool {
+        mapping.sourceHotkey != nil && mapping.targetHotkey != nil
+    }
+
+    var body: some View {
+        HStack(spacing: ShortcutColumns.spacing) {
+            TextField("Name", text: Binding(
+                get: { mapping.name ?? "" },
+                set: { mapping.name = $0.isEmpty ? nil : $0 }
+            ), prompt: Text("Untitled shortcut"))
+            .textFieldStyle(.plain)
+            .labelsHidden()
+            .focused(focusedNameField, equals: mapping.id)
+            // Entrée ou Échap terminent l'édition
+            .onSubmit { focusedNameField.wrappedValue = nil }
+            .onExitCommand { focusedNameField.wrappedValue = nil }
+            .padding(.horizontal, ShortcutColumns.namePadding)
+            .padding(.vertical, 4)
+            // Fond discret au survol (le nom est modifiable), vrai champ avec anneau de focus pendant l'édition
+            .background {
+                if isEditingName {
+                    EditingFieldBackground()
+                } else if isNameHovered {
+                    RoundedRectangle(cornerRadius: EditingFieldBackground.cornerRadius)
+                        .fill(.quaternary)
+                }
+            }
+            .onHover { isNameHovered = $0 }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            // Raccourci d'origine, renvoyé à l'application
             HotkeyRecorderField(
                 hotkeyData: $mapping.targetHotkey,
-                isRecording: $isRecordingTarget,
+                prompt: "Old shortcut",
                 isDisabled: mapping.isEnabled,
-                isAlternate: isAlternate // Transmettre l'info isAlternate
+                isEditingManually: $isEditingTarget
             )
-            .frame(minWidth: 140, idealWidth: 140)
+            .help("Original shortcut, sent to the application")
 
             Image(systemName: "arrow.right")
-                .frame(width: 4)
-                .font(.system(size: 12))
-                .foregroundColor(Color.secondary)
+                .foregroundStyle(.secondary)
+                .frame(width: ShortcutColumns.arrowWidth)
+                .accessibilityHidden(true)
 
-            // Second champ - nouveau raccourci (cible)
+            // Raccourci déclencheur : celui que l'utilisateur tapera désormais (bouton de souris accepté)
             HotkeyRecorderField(
                 hotkeyData: $mapping.sourceHotkey,
-                isRecording: $isRecordingSource,
+                prompt: "New shortcut",
                 isDisabled: mapping.isEnabled,
-                isAlternate: isAlternate, // Transmettre l'info isAlternate
-                allowsMouseButtons: true // Le raccourci déclencheur peut être un bouton de souris
+                allowsMouseButtons: true,
+                isEditingManually: $isEditingSource
             )
-            .frame(minWidth: 140, idealWidth: 140)
-            
-            Toggle("", isOn: $mapping.isEnabled)
-                .labelsHidden()
-                .toggleStyle(SwitchToggleStyle())
-                .controlSize(.small)
-                .padding(.leading, 8)
-                .onChange(of: mapping.isEnabled) { oldValue, newValue in
-                    print("Toggle changed from \(oldValue) to \(newValue)")
+            .help("Shortcut you will press instead")
 
-                    guard let source = mapping.sourceHotkey,
-                          let target = mapping.targetHotkey else {
-                        mapping.isEnabled = false
-                        return
-                    }
-                    
-                    if newValue {
-                        do {
-                            print("Enabling shortcut mapping:")
-                            print("- ID: \(mapping.id)")
-                            print("- From: \(source)")
-                            print("- To: \(target)")
-                            
-                            try shortcutManager.enableShortcutMapping(
-                                id: mapping.id,
-                                from: source,
-                                to: target
-                            )
-                        } catch {
-                            print("Error enabling shortcut: \(error)")
-                            mapping.isEnabled = false
-                        }
-                    } else {
-                        shortcutManager.disableShortcutMapping(id: mapping.id)
-                    }
-                }
-            TrashButton(action: onDelete, isAlternate: isAlternate)
+            Toggle("Enabled", isOn: Binding(
+                get: { mapping.isEnabled },
+                set: setEnabled
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .labelsHidden()
+            .frame(width: ShortcutColumns.switchWidth)
+            .disabled(!isComplete && !mapping.isEnabled)
+            .accessibilityLabel(mapping.name.map { Text(verbatim: $0) } ?? Text("Untitled shortcut"))
+            .help(isComplete ? Text("Enable or disable this shortcut") : Text("Record both shortcuts to enable it"))
+
+            // Comme dans Réglages Système (Wi-Fi…) : cercle au trait fin, sans fond, en gris secondaire
+            Menu {
+                actions
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .imageScale(.large)
+                    .foregroundStyle(.secondary)
+            }
+            .menuStyle(.button)
+            // Style .plain : les autres styles de menu imposent une icône plus petite et blanche
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel("More")
+            .frame(width: ShortcutColumns.menuWidth)
+            .help("More")
         }
-        .padding(12)
-        .frame(minHeight: 48)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(isAlternate ? CustomColors.backgroundWindow : CustomColors.backgroundNormalRow)
-        )
+        .contextMenu { actions }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        // Raccourcis interceptés par le système (ou impossibles à taper ici) : saisie caractère par caractère
+        Button("Enter Old Shortcut Manually on Keyboard…", systemImage: "keyboard") {
+            isEditingTarget = true
+        }
+        .disabled(mapping.isEnabled)
+
+        Button("Enter New Shortcut Manually on Keyboard…", systemImage: "keyboard") {
+            isEditingSource = true
+        }
+        .disabled(mapping.isEnabled || mapping.sourceHotkey?.isMouseButton == true)
+
+        Divider()
+        Button("Duplicate", systemImage: "plus.square.on.square", action: onDuplicate)
+        Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
+    }
+
+    private func setEnabled(_ enabled: Bool) {
+        guard enabled else {
+            shortcutManager.disableShortcutMapping(id: mapping.id)
+            return
+        }
+        guard let source = mapping.sourceHotkey, let target = mapping.targetHotkey else { return }
+
+        do {
+            try shortcutManager.enableShortcutMapping(id: mapping.id, from: source, to: target)
+        } catch {
+            print("Error enabling shortcut: \(error)")
+        }
+    }
+}
+
+// Dimensions partagées par l'en-tête et les lignes pour aligner les colonnes
+enum ShortcutColumns {
+    static let spacing: CGFloat = 10
+    static let namePadding: CGFloat = 6
+    static let arrowWidth: CGFloat = 14
+    static let switchWidth: CGFloat = 36
+    static let menuWidth: CGFloat = 24
+}
+
+struct ShortcutColumnsHeader: View {
+    var body: some View {
+        HStack(spacing: ShortcutColumns.spacing) {
+            Text("Name")
+                .padding(.leading, ShortcutColumns.namePadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("Old shortcut")
+                .frame(width: HotkeyRecorderField.width)
+            Color.clear
+                .frame(width: ShortcutColumns.arrowWidth, height: 1)
+            Text("New shortcut")
+                .frame(width: HotkeyRecorderField.width)
+            Color.clear
+                .frame(width: ShortcutColumns.switchWidth + ShortcutColumns.spacing + ShortcutColumns.menuWidth, height: 1)
+        }
+        .lineLimit(1)
+    }
+}
+
+// Apparence commune d'un champ en cours d'édition (nom ou raccourci en écoute) :
+// rectangle arrondi, fond de champ texte neutre et anneau de focus
+struct EditingFieldBackground: View {
+    static let cornerRadius: CGFloat = 6
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Self.cornerRadius)
+            .fill(Color(nsColor: .textBackgroundColor))
+            .strokeBorder(Color.accentColor.opacity(0.7), lineWidth: 2.5)
     }
 }

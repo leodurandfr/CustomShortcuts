@@ -40,8 +40,9 @@ xcodebuild test -project CustomShortcuts.xcodeproj -scheme CustomShortcutsUITest
 ### Important Build Settings
 - Team ID: `7C2S8B9978` (set in project.pbxproj)
 - Bundle ID: `leodurand.CustomShortcuts`
-- Deployment target: macOS 15.1 (but README states macOS 11.0+)
+- Deployment target: macOS 26.0 (native Liquid Glass UI; README still states macOS 11.0+)
 - App Sandbox: Disabled (`ENABLE_APP_SANDBOX = NO`, empty entitlements file)
+- Data lives in `~/Library/Preferences/leodurand.CustomShortcuts.plist`, shared by Debug builds and the installed app (same bundle ID, no sandbox). Running a Debug build reads and writes the user's real shortcuts: back up that plist file itself before seeding test data (`defaults read leodurand.CustomShortcuts` resolves to the empty sandbox container instead, so it is not a backup).
 - Hardened Runtime: Enabled
 
 ## Architecture
@@ -104,22 +105,34 @@ xcodebuild test -project CustomShortcuts.xcodeproj -scheme CustomShortcutsUITest
 
 ### UI Structure
 
+The UI uses native SwiftUI components and system colors: follow that when adding views. The one deliberate exception is `EditingFieldBackground` (`HotkeyMappingRow.swift`), the shared look of the name field being edited and of a recorder listening for keys.
+
 **CustomShortcutsApp** (`CustomShortcutsApp.swift`)
-- Main app entry point
-- Sets up menu bar (About, Import/Export, Add Application)
-- AppDelegate handles window lifecycle and status bar
+- SwiftUI scenes: `Window` (id `MainWindow.id`), `Settings`, `MenuBarExtra` (`MenuBarMenu`)
+- One shared `ShortcutManager` / `ApplicationsViewModel` instance passed to every scene and to the commands
+- `AppDelegate`: requests accessibility at launch, sets the activation policy from the open windows (Dock icon only while a titled window is open), reopens the main window on relaunch through the `openWindow` action stored by `ContentView`
+
+**AppCommands** (`CustomCommands.swift`)
+- File menu (New Shortcut ⌘N, Add Application ⇧⌘N, Import/Export ⌘I/⌘E), About panel; `ShortcutsTransfer` runs the save/open panels
 
 **ContentView** (`ContentView.swift`)
-- Main container view (not yet examined in detail)
+- `NavigationSplitView`: `SidebarView` + `ShortcutListView` (grouped `Form`, one section per mapping, `ContentUnavailableView` when empty, inline `AccessibilityWarning` without permission)
+- Deleting a shortcut is undoable (⌘Z)
 
 **SidebarView** (`SidebarView.swift`)
-- Navigation between "All system" and app-specific shortcuts
-
-**HotkeyRecorderField** (`HotkeyRecorderField.swift`)
-- Custom control for recording keyboard shortcuts
+- "Entire System" and app rows with shortcut-count badges, context menu, ⌫ to remove an app (confirmation when it has shortcuts)
+- App names come from `ApplicationsViewModel.displayName(for:)` (localized Finder name)
 
 **HotkeyMappingRow** (`HotkeyMappingRow.swift`)
-- Individual row displaying a shortcut mapping
+- One `Form` section: name field + enable switch, then target ("Old shortcut") → source ("New shortcut", accepts mouse buttons) recorders and a "…" menu
+
+**HotkeyRecorderField** (`HotkeyRecorderField.swift`)
+- Bordered capsule button that records via a local `NSEvent` monitor; `RecordingManager` ensures a single field records at a time (click elsewhere, Escape or app switch cancels)
+- `ManualShortcutPopover`: manual entry (modifier toggle buttons + single-key field, dead-key handling), opened from the hover keyboard icon, the row "…" menu or the field context menu
+- Labels use `HotkeyData.displayString` (macOS key glyphs); `toString()` is the manual-entry format
+
+**SettingsView** (`SettingsView.swift`)
+- Open at Login (`SMAppService`), accessibility status, import/export
 
 ### Accessibility Permissions
 
@@ -140,7 +153,8 @@ JSON-based configuration sharing:
 ## Localization
 
 - Supports French and English (see Info.plist)
-- Uses `NSLocalizedString` for user-facing text
+- English strings are the keys (SwiftUI literals / `NSLocalizedString`); French in `Resources/fr.lproj/Localizable.strings`. Every new key must be added there; SwiftUI interpolated `Int` becomes `%lld`
+- A `String` (variable or ternary of literals) passed to `Text`/`.help` is not localized: use `Text("…")` per branch
 
 ## Key Dependencies
 
