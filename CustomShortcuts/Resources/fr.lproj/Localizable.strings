@@ -72,6 +72,12 @@
 "Custom Shortcuts needs Accessibility access to detect and replace your shortcuts." = "Custom Shortcuts a besoin de l'accès Accessibilité pour détecter et remplacer vos raccourcis.";
 "Open System Settings…" = "Ouvrir Réglages Système…";
 
+/* Saisie sécurisée */
+"Keyboard shortcuts paused" = "Raccourcis clavier suspendus";
+"Another app has turned on Secure Keyboard Entry. Quit %@ to resume them." = "Une autre app a activé la saisie sécurisée. Quittez %@ pour les réactiver.";
+"Another app has turned on Secure Keyboard Entry. Try quitting %@." = "Une autre app a activé la saisie sécurisée. Essayez de quitter %@.";
+"Another app has turned on Secure Keyboard Entry. Quit the app showing a password field, or log out and back in." = "Une autre app a activé la saisie sécurisée. Quittez l'app qui affiche un champ de mot de passe, ou fermez votre session.";
+
 /* Réglages */
 "Open at Login" = "Ouvrir avec la session";
 "Allow Custom Shortcuts in Login Items to open it at login." = "Autorisez Custom Shortcuts dans Réglages Système > Général > Ouverture pour qu'il s'ouvre avec la session.";

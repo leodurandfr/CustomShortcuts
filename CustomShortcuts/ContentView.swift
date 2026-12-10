@@ -33,11 +33,17 @@ struct ShortcutListView: View {
     let context: String
     @ObservedObject var shortcutManager: ShortcutManager
     @ObservedObject var appsViewModel: ApplicationsViewModel
+    @ObservedObject private var secureInput = SecureInputMonitor.shared
     @FocusState private var focusedNameField: UUID?
     @Environment(\.undoManager) private var undoManager
 
     private var mappings: [ShortcutMapping] {
         shortcutManager.shortcutsForContext(context)
+    }
+
+    // Les raccourcis souris ne sont pas touchés par la saisie sécurisée
+    private var hasEnabledKeyboardShortcut: Bool {
+        mappings.contains { $0.isEnabled && $0.sourceHotkey?.isMouseButton == false }
     }
 
     var body: some View {
@@ -50,6 +56,10 @@ struct ShortcutListView: View {
                         if !shortcutManager.isAccessibilityEnabled {
                             Section {
                                 AccessibilityWarning(shortcutManager: shortcutManager)
+                            }
+                        } else if secureInput.isEnabled, hasEnabledKeyboardShortcut {
+                            Section {
+                                SecureInputWarning(monitor: secureInput)
                             }
                         }
                         
@@ -190,6 +200,31 @@ struct AccessibilityWarning: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             }
+        }
+    }
+}
+
+// Avertissement tant que la saisie sécurisée est active : macOS ne transmet alors plus les frappes aux raccourcis
+struct SecureInputWarning: View {
+    @ObservedObject var monitor: SecureInputMonitor
+
+    var body: some View {
+        Label {
+            Text("Keyboard shortcuts paused")
+            Group {
+                if let culprit = monitor.lastCulprit, monitor.suspects.contains(culprit) {
+                    Text("Another app has turned on Secure Keyboard Entry. Quit \(culprit) to resume them.")
+                } else if !monitor.suspects.isEmpty {
+                    Text("Another app has turned on Secure Keyboard Entry. Try quitting \(ListFormatter.localizedString(byJoining: monitor.suspects)).")
+                } else {
+                    Text("Another app has turned on Secure Keyboard Entry. Quit the app showing a password field, or log out and back in.")
+                }
+            }
+            // Largeur stable : un texte qui se recompose à chaque image interrompt l'animation de la barre latérale
+            .frame(maxWidth: 460, alignment: .leading)
+        } icon: {
+            Image(systemName: "lock.fill")
+                .foregroundStyle(.orange)
         }
     }
 }

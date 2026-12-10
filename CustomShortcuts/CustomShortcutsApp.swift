@@ -79,6 +79,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
         observeWindows()
+        // Démarre la surveillance de la saisie sécurisée même si aucune fenêtre ne s'ouvre
+        _ = SecureInputMonitor.shared
         // Réactive aussi les raccourcis enregistrés une fois l'autorisation confirmée
         ShortcutManager.shared.requestAccessibilityPermissions()
     }
