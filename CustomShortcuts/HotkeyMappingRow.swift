@@ -48,11 +48,12 @@ struct HotkeyMappingRow: View {
             .onHover { isNameHovered = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Raccourci d'origine, renvoyé à l'application
+            // Raccourci d'origine, renvoyé à l'application (un bouton de souris est rejoué par un clic)
             HotkeyRecorderField(
                 hotkeyData: $mapping.targetHotkey,
                 prompt: "Old shortcut",
                 isDisabled: mapping.isEnabled,
+                allowsMouseButtons: true,
                 isEditingManually: $isEditingTarget
             )
             .help("Original shortcut, sent to the application")
@@ -109,7 +110,7 @@ struct HotkeyMappingRow: View {
         Button("Enter Old Shortcut Manually on Keyboard…", systemImage: "keyboard") {
             isEditingTarget = true
         }
-        .disabled(mapping.isEnabled)
+        .disabled(mapping.isEnabled || mapping.targetHotkey?.isMouseButton == true)
 
         Button("Enter New Shortcut Manually on Keyboard…", systemImage: "keyboard") {
             isEditingSource = true

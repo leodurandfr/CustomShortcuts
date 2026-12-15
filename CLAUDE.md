@@ -124,7 +124,8 @@ The UI uses native SwiftUI components and system colors: follow that when adding
 - App names come from `ApplicationsViewModel.displayName(for:)` (localized Finder name)
 
 **HotkeyMappingRow** (`HotkeyMappingRow.swift`)
-- One `Form` section: name field + enable switch, then target ("Old shortcut") → source ("New shortcut", accepts mouse buttons) recorders and a "…" menu
+- One row: name field, target ("Old shortcut") → source ("New shortcut") recorders, enable switch and a "…" menu. Both recorders accept mouse buttons (wheel, side buttons; left/right clicks drive the UI): a mouse target is replayed as a click at the pointer
+- Events posted by `ShortcutManager` carry `syntheticEventMarker` in `eventSourceUserData` and are never remapped again (prevents A→B→A loops)
 
 **HotkeyRecorderField** (`HotkeyRecorderField.swift`)
 - Bordered capsule button that records via a local `NSEvent` monitor; `RecordingManager` ensures a single field records at a time (click elsewhere, Escape or app switch cancels)

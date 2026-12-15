@@ -99,8 +99,7 @@ struct HotkeyData: Codable, Equatable {
         if modifiers.contains(.command) { result += "⌘" }
         
         if let mouseButton = mouseButton {
-            // Numérotation usuelle : 1 = gauche, 2 = droit, 3 = milieu, 4 et 5 = latéraux
-            result += String(format: NSLocalizedString("Mouse button %d", comment: ""), mouseButton + 1)
+            result += Self.mouseButtonName(mouseButton)
         } else {
             // Ne pas convertir en majuscule, utiliser le caractère tel quel
             result += character
@@ -124,6 +123,18 @@ struct HotkeyData: Codable, Equatable {
         return result + (Self.specialKeyNames[Int(keyCode)] ?? character.uppercased())
     }
     
+    // Numéros macOS : 2 = molette, 3 et 4 = boutons latéraux (retour / avancer sur la plupart des souris)
+    private static func mouseButtonName(_ button: Int) -> String {
+        switch button {
+        case 2: return NSLocalizedString("Middle Click", comment: "Mouse wheel button")
+        case 3: return NSLocalizedString("Back Button", comment: "Mouse side button (back)")
+        case 4: return NSLocalizedString("Forward Button", comment: "Mouse side button (forward)")
+        default:
+            // Numérotation usuelle : 1 = gauche, 2 = droit, 3 = milieu, 4 et 5 = latéraux
+            return String(format: NSLocalizedString("Mouse button %d", comment: ""), button + 1)
+        }
+    }
+
     private static let specialKeyNames: [Int: String] = [
         kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
         kVK_Return: "↩", kVK_ANSI_KeypadEnter: "⌤", kVK_Tab: "⇥",

@@ -89,26 +89,62 @@ class ShortcutManager: ObservableObject {
         saveMappings() // Sauvegarder après la désactivation de tous les mappings
     }
     
-    private func simulateKeyPress(_ hotkeyData: HotkeyData) {
-        guard !hotkeyData.isMouseButton,
-              let source = CGEventSource(stateID: .hidSystemState),
-              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: hotkeyData.keyCode, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: hotkeyData.keyCode, keyDown: false) else {
-            return
-        }
-        
+    // Marque des événements produits par l'app : un raccourci de remplacement n'est jamais
+    // remappé à son tour (sinon A → B et B → A s'enverraient l'un l'autre en boucle)
+    private static let syntheticEventMarker: Int64 = 0x43534B54 // "CSKT"
+
+    private func eventFlags(for hotkeyData: HotkeyData) -> CGEventFlags {
         var flags = CGEventFlags()
         let modifiers = hotkeyData.modifierFlags
         if modifiers.contains(.command) { flags.insert(.maskCommand) }
         if modifiers.contains(.control) { flags.insert(.maskControl) }
         if modifiers.contains(.option) { flags.insert(.maskAlternate) }
         if modifiers.contains(.shift) { flags.insert(.maskShift) }
+        return flags
+    }
+
+    // Envoie le raccourci d'origine : une touche du clavier ou un clic d'un bouton de souris
+    private func simulate(_ hotkeyData: HotkeyData) {
+        if let mouseButton = hotkeyData.mouseButton {
+            simulateMouseClick(button: mouseButton, flags: eventFlags(for: hotkeyData))
+        } else {
+            simulateKeyPress(hotkeyData)
+        }
+    }
+
+    private func simulateKeyPress(_ hotkeyData: HotkeyData) {
+        guard let source = CGEventSource(stateID: .hidSystemState),
+              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: hotkeyData.keyCode, keyDown: true),
+              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: hotkeyData.keyCode, keyDown: false) else {
+            return
+        }
         
-        keyDown.flags = flags
-        keyUp.flags = flags
+        let flags = eventFlags(for: hotkeyData)
+        for event in [keyDown, keyUp] {
+            event.flags = flags
+            event.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventMarker)
+            event.post(tap: .cghidEventTap)
+        }
+    }
+
+    // Clic (appui puis relâchement) à la position actuelle du pointeur
+    private func simulateMouseClick(button: Int, flags: CGEventFlags) {
+        let source = CGEventSource(stateID: .hidSystemState)
+        // Coordonnées Core Graphics (origine en haut à gauche), comme celles attendues par CGEvent
+        let location = CGEvent(source: nil)?.location ?? .zero
+        let cgButton = CGMouseButton(rawValue: UInt32(button)) ?? .center
         
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
+        for type in [CGEventType.otherMouseDown, .otherMouseUp] {
+            guard let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: location, mouseButton: cgButton) else {
+                continue
+            }
+            // Au-delà de 2, CGMouseButton ne porte pas le numéro : on le fixe explicitement
+            event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(button))
+            event.setIntegerValueField(.mouseEventClickState, value: 1)
+            event.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventMarker)
+            event.flags = flags
+            event.post(tap: .cghidEventTap)
+        }
     }
     
     private func handleEvent(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -117,6 +153,11 @@ class ShortcutManager: ObservableObject {
             for shortcut in activeShortcuts.values {
                 CGEvent.tapEnable(tap: shortcut.eventTap, enable: true)
             }
+            return Unmanaged.passUnretained(event)
+        }
+        
+        // Événement envoyé par l'app elle-même : on le laisse passer tel quel
+        if event.getIntegerValueField(.eventSourceUserData) == Self.syntheticEventMarker {
             return Unmanaged.passUnretained(event)
         }
         
@@ -152,15 +193,18 @@ class ShortcutManager: ObservableObject {
             })
         }.first
         
-        // La cible doit être une touche du clavier : sinon on laisse passer l'événement d'origine
-        guard let mapping = matchingMapping, let target = mapping.targetHotkey, !target.isMouseButton else {
+        guard let mapping = matchingMapping, let target = mapping.targetHotkey else {
             return Unmanaged.passUnretained(event)
         }
         
         if type == .otherMouseDown {
             suppressedMouseButtons.insert(mouseButton)
         }
-        simulateKeyPress(target)
+        // Touche maintenue : la répétition automatique ne doit pas multiplier les clics de souris
+        if target.isMouseButton, type == .keyDown, event.getIntegerValueField(.keyboardEventAutorepeat) != 0 {
+            return nil
+        }
+        simulate(target)
         return nil
     }
     

@@ -169,7 +169,7 @@ struct HotkeyRecorderField: View {
     private var label: some View {
         Group {
             if isRecording {
-                allowsMouseButtons ? Text("Press keys or click…") : Text("Press keys…")
+                allowsMouseButtons ? Text("Key or mouse button…") : Text("Press keys…")
             } else if let hotkeyData {
                 Text(verbatim: hotkeyData.displayString)
             } else {

@@ -44,7 +44,7 @@
 
 /* Enregistrement d'un raccourci */
 "Press keys…" = "Tapez…";
-"Press keys or click…" = "Tapez ou cliquez…";
+"Key or mouse button…" = "Touche ou souris…";
 "Enter Shortcut Manually on Keyboard" = "Saisir le raccourci au clavier";
 "Enter Shortcut Manually on Keyboard…" = "Saisir le raccourci au clavier…";
 "Enter Old Shortcut Manually on Keyboard…" = "Saisir l'ancien raccourci au clavier…";
@@ -66,6 +66,9 @@
 "Cancel" = "Annuler";
 "Save" = "Enregistrer";
 "Mouse button %d" = "Bouton souris %d";
+"Middle Click" = "Clic molette";
+"Back Button" = "Bouton retour";
+"Forward Button" = "Bouton avancer";
 
 /* Accessibilité */
 "Accessibility access required" = "Accès Accessibilité requis";
