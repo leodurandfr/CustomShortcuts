@@ -70,6 +70,12 @@
 "Back Button" = "Bouton retour";
 "Forward Button" = "Bouton avancer";
 
+/* Exclusion d'un raccourci de Tout le système */
+"Exclude in Application" = "Exclure dans une application";
+"Except in %@" = "Sauf dans %@";
+"Excluded Shortcuts" = "Raccourcis exclus";
+"Reactivate" = "Réactiver";
+
 /* Accessibilité */
 "Accessibility access required" = "Accès Accessibilité requis";
 "Custom Shortcuts needs Accessibility access to detect and replace your shortcuts." = "Custom Shortcuts a besoin de l'accès Accessibilité pour détecter et remplacer vos raccourcis.";

@@ -189,6 +189,7 @@ class ShortcutManager: ObservableObject {
             self.mappings.first(where: {
                 $0.context == context &&
                 $0.isEnabled &&
+                !$0.excludedApps.contains(bundleId) &&
                 $0.sourceHotkey?.matches(nsEvent) == true
             })
         }.first
@@ -244,6 +245,30 @@ class ShortcutManager: ObservableObject {
         if mapping.isEnabled, AXIsProcessTrusted(), let source = mapping.sourceHotkey, let target = mapping.targetHotkey {
             try? enableShortcutMapping(id: mapping.id, from: source, to: target)
         }
+    }
+    
+    // Exclut un raccourci de Tout le système d'une application, ou l'y réactive
+    func setExcluded(_ excluded: Bool, mappingID: UUID, bundleIdentifier: String) {
+        guard let index = mappings.firstIndex(where: { $0.id == mappingID }) else { return }
+        mappings[index].excludedApps.removeAll { $0 == bundleIdentifier }
+        if excluded {
+            mappings[index].excludedApps.append(bundleIdentifier)
+        }
+        saveMappings()
+    }
+    
+    // Raccourcis de Tout le système exclus d'une application
+    func excludedSystemMappings(for bundleIdentifier: String) -> [ShortcutMapping] {
+        mappings.filter { $0.context == "system" && $0.excludedApps.contains(bundleIdentifier) }
+    }
+    
+    // Application retirée de la liste : ses exclusions n'ont plus lieu d'être
+    func removeExclusions(of bundleIdentifier: String) {
+        guard mappings.contains(where: { $0.excludedApps.contains(bundleIdentifier) }) else { return }
+        for index in mappings.indices {
+            mappings[index].excludedApps.removeAll { $0 == bundleIdentifier }
+        }
+        saveMappings()
     }
     
     // Insérer une copie désactivée juste après l'original

@@ -125,6 +125,7 @@ The UI uses native SwiftUI components and system colors: follow that when adding
 
 **HotkeyMappingRow** (`HotkeyMappingRow.swift`)
 - One row: name field, target ("Old shortcut") → source ("New shortcut") recorders, enable switch and a "…" menu. Both recorders accept mouse buttons (wheel, side buttons; left/right clicks drive the UI): a mouse target is replayed as a click at the pointer
+- "Entire System" shortcuts can be excluded per app: `ShortcutMapping.excludedApps` (bundle IDs, decoded with a default so older data and exports still load), set from the row "…" menu › "Exclude in Application" (sidebar apps), shown as "Except in …" under the name; the app's view lists them in an "Excluded Shortcuts" section (`ExcludedMappingRow`, "Reactivate"). `handleEvent()` skips a mapping excluded for the frontmost app; removing an app clears its exclusions
 - Events posted by `ShortcutManager` carry `syntheticEventMarker` in `eventSourceUserData` and are never remapped again (prevents A→B→A loops)
 
 **HotkeyRecorderField** (`HotkeyRecorderField.swift`)

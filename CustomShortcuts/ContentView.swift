@@ -41,6 +41,19 @@ struct ShortcutListView: View {
         shortcutManager.shortcutsForContext(context)
     }
 
+    // Raccourcis de Tout le système exclus de l'application affichée
+    private var excludedMappings: [ShortcutMapping] {
+        context == "system" ? [] : shortcutManager.excludedSystemMappings(for: context)
+    }
+
+    // Applications de la barre latérale, proposées pour exclure un raccourci de Tout le système
+    private var exclusionApps: [ExclusionApp] {
+        guard context == "system" else { return [] }
+        return appsViewModel.applications.map {
+            ExclusionApp(id: $0.bundleIdentifier, name: appsViewModel.displayName(for: $0))
+        }
+    }
+
     // Les raccourcis souris ne sont pas touchés par la saisie sécurisée
     private var hasEnabledKeyboardShortcut: Bool {
         mappings.contains { $0.isEnabled && $0.sourceHotkey?.isMouseButton == false }
@@ -49,7 +62,7 @@ struct ShortcutListView: View {
     var body: some View {
         ScrollViewReader { proxy in
             Group {
-                if mappings.isEmpty {
+                if mappings.isEmpty && excludedMappings.isEmpty {
                     emptyState
                 } else {
                     Form {
@@ -63,19 +76,33 @@ struct ShortcutListView: View {
                             }
                         }
                         
-                        Section {
-                            ForEach(mappings) { mapping in
-                                HotkeyMappingRow(
-                                    mapping: binding(for: mapping),
-                                    shortcutManager: shortcutManager,
-                                    focusedNameField: $focusedNameField,
-                                    onDuplicate: { appsViewModel.duplicateShortcut(id: mapping.id) },
-                                    onDelete: { delete(mapping) }
-                                )
-                                .id(mapping.id)
+                        if !mappings.isEmpty {
+                            Section {
+                                ForEach(mappings) { mapping in
+                                    HotkeyMappingRow(
+                                        mapping: binding(for: mapping),
+                                        shortcutManager: shortcutManager,
+                                        focusedNameField: $focusedNameField,
+                                        onDuplicate: { appsViewModel.duplicateShortcut(id: mapping.id) },
+                                        onDelete: { delete(mapping) },
+                                        exclusionApps: exclusionApps,
+                                        onAddApplication: { appsViewModel.addApplication() }
+                                    )
+                                    .id(mapping.id)
+                                }
+                            } header: {
+                                ShortcutColumnsHeader()
                             }
-                        } header: {
-                            ShortcutColumnsHeader()
+                        }
+
+                        if !excludedMappings.isEmpty {
+                            Section("Excluded Shortcuts") {
+                                ForEach(excludedMappings) { mapping in
+                                    ExcludedMappingRow(mapping: mapping) {
+                                        shortcutManager.setExcluded(false, mappingID: mapping.id, bundleIdentifier: context)
+                                    }
+                                }
+                            }
                         }
                     }
                     .formStyle(.grouped)

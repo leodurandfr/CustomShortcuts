@@ -35,7 +35,9 @@ final class ApplicationsViewModel: ObservableObject {
     @objc private func handleShortcutsImported() {
         Task { @MainActor in
             // Récupérer les contextes des raccourcis importés
-            let importedContexts = Set(ShortcutManager.shared.mappings.map { $0.context })
+            // Les applications d'où un raccourci système est exclu doivent aussi apparaître dans la liste
+            let mappings = ShortcutManager.shared.mappings
+            let importedContexts = Set(mappings.map { $0.context } + mappings.flatMap { $0.excludedApps })
             
             for context in importedContexts where context != "system" {
                 if !applications.contains(where: { $0.bundleIdentifier == context }) {
@@ -121,6 +123,7 @@ final class ApplicationsViewModel: ObservableObject {
             for shortcut in appShortcuts {
                 ShortcutManager.shared.deleteMapping(id: shortcut.id)
             }
+            ShortcutManager.shared.removeExclusions(of: app.bundleIdentifier)
             
             // Mettre à jour la sélection si nécessaire
             if selectedContext == app.bundleIdentifier {

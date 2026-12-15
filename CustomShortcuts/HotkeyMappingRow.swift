@@ -9,6 +9,9 @@ struct HotkeyMappingRow: View {
     var focusedNameField: FocusState<UUID?>.Binding
     let onDuplicate: () -> Void
     let onDelete: () -> Void
+    // Raccourci de Tout le système : applications de la barre latérale où l'exclure
+    var exclusionApps: [ExclusionApp] = []
+    var onAddApplication: () -> Void = {}
 
     @State private var isEditingTarget = false
     @State private var isEditingSource = false
@@ -22,30 +25,49 @@ struct HotkeyMappingRow: View {
         mapping.sourceHotkey != nil && mapping.targetHotkey != nil
     }
 
+    private var isSystemShortcut: Bool {
+        mapping.context == "system"
+    }
+
+    // Noms des applications exclues, dans l'ordre de la barre latérale
+    private var excludedAppNames: [String] {
+        exclusionApps.filter { mapping.excludedApps.contains($0.id) }.map(\.name)
+    }
+
     var body: some View {
         HStack(spacing: ShortcutColumns.spacing) {
-            TextField("Name", text: Binding(
-                get: { mapping.name ?? "" },
-                set: { mapping.name = $0.isEmpty ? nil : $0 }
-            ), prompt: Text("Untitled shortcut"))
-            .textFieldStyle(.plain)
-            .labelsHidden()
-            .focused(focusedNameField, equals: mapping.id)
-            // Entrée ou Échap terminent l'édition
-            .onSubmit { focusedNameField.wrappedValue = nil }
-            .onExitCommand { focusedNameField.wrappedValue = nil }
-            .padding(.horizontal, ShortcutColumns.namePadding)
-            .padding(.vertical, 4)
-            // Fond discret au survol (le nom est modifiable), vrai champ avec anneau de focus pendant l'édition
-            .background {
-                if isEditingName {
-                    EditingFieldBackground()
-                } else if isNameHovered {
-                    RoundedRectangle(cornerRadius: EditingFieldBackground.cornerRadius)
-                        .fill(.quaternary)
+            VStack(alignment: .leading, spacing: 2) {
+                TextField("Name", text: Binding(
+                    get: { mapping.name ?? "" },
+                    set: { mapping.name = $0.isEmpty ? nil : $0 }
+                ), prompt: Text("Untitled shortcut"))
+                .textFieldStyle(.plain)
+                .labelsHidden()
+                .focused(focusedNameField, equals: mapping.id)
+                // Entrée ou Échap terminent l'édition
+                .onSubmit { focusedNameField.wrappedValue = nil }
+                .onExitCommand { focusedNameField.wrappedValue = nil }
+                .padding(.horizontal, ShortcutColumns.namePadding)
+                .padding(.vertical, 4)
+                // Fond discret au survol (le nom est modifiable), vrai champ avec anneau de focus pendant l'édition
+                .background {
+                    if isEditingName {
+                        EditingFieldBackground()
+                    } else if isNameHovered {
+                        RoundedRectangle(cornerRadius: EditingFieldBackground.cornerRadius)
+                            .fill(.quaternary)
+                    }
+                }
+                .onHover { isNameHovered = $0 }
+
+                if !excludedAppNames.isEmpty {
+                    Text("Except in \(ListFormatter.localizedString(byJoining: excludedAppNames))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .padding(.horizontal, ShortcutColumns.namePadding)
                 }
             }
-            .onHover { isNameHovered = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             // Raccourci d'origine, renvoyé à l'application (un bouton de souris est rejoué par un clic)
@@ -117,6 +139,22 @@ struct HotkeyMappingRow: View {
         }
         .disabled(mapping.isEnabled || mapping.sourceHotkey?.isMouseButton == true)
 
+        if isSystemShortcut {
+            Divider()
+            // Une coche par application exclue ; la choisir à nouveau l'y réactive
+            Menu("Exclude in Application", systemImage: "nosign") {
+                ForEach(exclusionApps) { app in
+                    Toggle(app.name, isOn: Binding(
+                        get: { mapping.excludedApps.contains(app.id) },
+                        set: { shortcutManager.setExcluded($0, mappingID: mapping.id, bundleIdentifier: app.id) }
+                    ))
+                }
+                if exclusionApps.isEmpty {
+                    Button("Add Application…", action: onAddApplication)
+                }
+            }
+        }
+
         Divider()
         Button("Duplicate", systemImage: "plus.square.on.square", action: onDuplicate)
         Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
@@ -134,6 +172,59 @@ struct HotkeyMappingRow: View {
         } catch {
             print("Error enabling shortcut: \(error)")
         }
+    }
+}
+
+// Application proposée dans le menu « Exclure dans une application »
+struct ExclusionApp: Identifiable {
+    let id: String   // bundleIdentifier
+    let name: String
+}
+
+// Raccourci de Tout le système exclu de l'application affichée : lecture seule, grisé, avec « Réactiver »
+struct ExcludedMappingRow: View {
+    let mapping: ShortcutMapping
+    let onReactivate: () -> Void
+
+    var body: some View {
+        HStack(spacing: ShortcutColumns.spacing) {
+            Group {
+                if let name = mapping.name {
+                    Text(verbatim: name)
+                } else {
+                    Text("Untitled shortcut")
+                }
+            }
+            .lineLimit(1)
+            .padding(.horizontal, ShortcutColumns.namePadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            keyLabel(mapping.targetHotkey)
+
+            Image(systemName: "arrow.right")
+                .frame(width: ShortcutColumns.arrowWidth)
+                .accessibilityHidden(true)
+
+            keyLabel(mapping.sourceHotkey)
+
+            Button("Reactivate", action: onReactivate)
+                .controlSize(.small)
+                .fixedSize()
+                .frame(minWidth: ShortcutColumns.switchWidth + ShortcutColumns.spacing + ShortcutColumns.menuWidth, alignment: .trailing)
+        }
+        .foregroundStyle(.secondary)
+    }
+
+    private func keyLabel(_ hotkey: HotkeyData?) -> some View {
+        Group {
+            if let hotkey {
+                Text(verbatim: hotkey.displayString)
+            } else {
+                Text("Not Set")
+            }
+        }
+        .lineLimit(1)
+        .frame(width: HotkeyRecorderField.width)
     }
 }
 
